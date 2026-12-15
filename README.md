@@ -49,11 +49,15 @@ dev-skills/
 │   ├── sdd-workflow/SKILL.md          ← 流程层：九阶段 SDD
 │   ├── form-page/SKILL.md             ← 场景层：创建/编辑页
 │   ├── list-page/SKILL.md             ← 场景层：搜索+表格列表页
-│   └── drawer-modal/SKILL.md          ← 场景层：抽屉/弹窗表单
+│   ├── drawer-modal/SKILL.md          ← 场景层：抽屉/弹窗表单
+│   └── e2e-verify/SKILL.md            ← 验证层：AI 当测试员跑功能验证
 └── docs/
     ├── 研发流程-SDD实践.md             ← 方法论（给人看）
     └── 实测记录-01.md                  ← 验证记录
 ```
+
+**为什么验证要单独一层**：AI 让编码成本趋近于零，瓶颈就转移到了"证明它是对的"。
+开发不再稀缺，验证才稀缺——所以验证不是流程的附属品，是独立的一层能力。
 
 ## SKILL.md 格式
 
