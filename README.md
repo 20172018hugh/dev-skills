@@ -43,6 +43,7 @@ skills/form-page 等    场景层 —— 某类页面具体怎么实现
 ```
 dev-skills/
 ├── README.md                          ← 本文件
+├── LICENSE                            ← MIT
 ├── rules/
 │   └── 命名与分层约定.md               ← 约束层
 ├── skills/
@@ -69,18 +70,115 @@ description: 什么时候用这个 skill + 触发词
 
 # 标题
 
-## 前置检查      ← 动手之前要确认什么
-## 工作流程      ← Step 1..N，每步只做一件事
+## 三条铁律      ← 这个场景里绝不能违反的（违反后果写在旁边）
+## 必问清单      ← 业务边界；**每条给默认值**，不让 AI 停下来问
+## 开发顺序      ← 产出什么 + 边界（不写教程，AI 自己会找实现路径）
 ## 骨架示例      ← 目录结构，不是完整代码
-## 常见错误      ← 这个场景最容易踩的坑
-## 自检清单      ← 做完后逐条核对
+## 违规信号      ← 「看到 X 就说明 Y」的自查表
+## 自检命令      ← 可执行的 tsc / eslint / rg，不靠人工对清单
+## 人审什么      ← AI 判不了、必须人看的部分
 ```
+
+> **只有前四节时，AI 也能做对**（12-15 实测）。后三节是测完之后补的——
+> 把「我猜它会犯的错」变成「它自己能检查的信号」。
 
 ## 怎么用
 
 **Claude Code / Cursor**：把 `rules/` 和 `skills/` 放进项目根目录的 `.claude/` 或 `.cursor/`，工具会自动加载。
 
 **其他工具**：直接把 SKILL.md 内容贴进对话，效果一样——**格式是给人看的，约束是给 AI 看的**。
+
+## 效果长什么样
+
+同一个需求「商品调整创建页」，**给它约定 vs 不给约定**：
+
+| | 没有约定 | 有约定（12-15 实测） |
+|---|---|---|
+| 文件数 | 1 个 `index.tsx` | **13 个**，分层完整 |
+| 取数在哪 | 组件里的 `useEffect` | `hooks/use-goods-adjust-data.ts` |
+| 接口调用 | 散在渲染里 | 全走 `services/adjust.ts` |
+| 字段转换 | 混在表单里 | `adapter.ts` 纯函数（元⇄分） |
+| 联动校验 | useEffect 监听 | 分区 Hook 的 validator |
+| 派生值（调整后金额） | 塞进 Form | 用 `useWatch` + 纯函数算 |
+
+**AI 产出的目录结构**（13 个文件，实测记录原文）：
+
+```
+src/
+├── services/
+│   ├── http.ts                        # fetch 封装 + 错误统一
+│   └── adjust.ts                      # 接口定义
+└── pages/goods-adjust-create/
+    ├── index.tsx                      # 只做组装
+    ├── types.ts                       # Form / DTO / Section 三层类型
+    ├── constants.ts                   # 字段名、选项、上限、精度
+    ├── adapter.ts                     # 元⇄分、字段名映射、派生值
+    ├── hooks/
+    │   ├── use-goods-adjust-data.ts   # 取数
+    │   ├── use-base-info-section.ts   # 分区1
+    │   ├── use-amount-section.ts      # 分区2（含联动）
+    │   └── use-goods-adjust-submit.ts # 提交
+    └── components/
+        ├── page-shell.tsx             # 容器层
+        ├── base-info-section.tsx
+        └── amount-section.tsx
+```
+
+**6 条自检全过**：`index.tsx` 无取数 / 组件不直接调接口 / 联动在自己的 Hook / 初始化只跑一次 / 无 `any` / 单文件 ≤300 行（最大 102 行）。
+
+> 完整过程（含 AI 主动做的 4 件事、3 处偏差）：[docs/实测记录-01.md](docs/实测记录-01.md)
+
+## 3 分钟验证
+
+> 不用读完所有文档。按下面三步跑一遍，你能亲眼看到它是否有效。
+
+**准备**：一个 React + TypeScript 项目（或者空的 Cursor / Claude Code 工作区）。
+
+### 第 1 步 · 放文件（30 秒）
+
+把仓库里的 `rules/` 和 `skills/` 复制到项目根目录的 `.cursor/` 或 `.claude/` 下。
+
+```
+你的项目/
+├── .cursor/            ← 或 .claude/
+│   ├── rules/
+│   └── skills/
+└── src/
+```
+
+### 第 2 步 · 给 AI 一句话（30 秒）
+
+```
+按 form-page skill 做一个「商品调整」创建页：
+- 基本信息区：商品名（输入）、调整类型（下拉：现金/积分/实物）
+- 金额区：原价（输入）、调整金额（输入）、调整后金额（自动计算、只读）
+- 联动：调整类型选「积分」时，调整金额不能超过 1000
+- 提交到 POST /api/adjust/create
+```
+
+### 第 3 步 · 看产出（2 分钟）
+
+**不要看代码质量，看结构**。对照这张表：
+
+| 应该看到 | 说明什么 |
+|---|---|
+| 文件分成了 `types.ts` / `adapter.ts` / `hooks/` / `components/` | rules 的「分层」生效了 |
+| `index.tsx` 里没有 `useEffect` 取数 | 取数被下沉了 |
+| 组件里没有直接调接口 | 接口被收敛到 service |
+| 联动校验写在分区 Hook 的 validator 里 | 没有用 useEffect 监听 |
+| 「调整后金额」不是表单字段 | 派生值没进 Form |
+| 没有 `any` | 类型契约生效了 |
+
+**判定**：6 项里中 5 项以上 = 约定生效；只中 1-2 项 = skill 没被加载（检查文件位置）。
+
+**参考**：12-15 的实测里，AI 用同样的输入产出了 **13 个文件、6 项自检全过**，过程记录在 [docs/实测记录-01.md](docs/实测记录-01.md)。
+
+### 没生效？检查这两件事
+
+1. **文件位置对了吗**——`.cursor/skills/form-page/SKILL.md` 这个层级，不是嵌套两层
+2. **工具加载了吗**——Cursor 新开会话，让它先读 `rules/命名与分层约定.md`
+
+> 如果 AI 仍然写出一个 500 行的 `index.tsx`，说明约定没进它的上下文——**不是它不听话，是它没看到**。
 
 ## 脱敏说明
 
